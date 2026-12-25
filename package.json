@@ -1,6 +1,6 @@
 {
   "name": "optiq-analytics",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Cookieless page views, sources, web vitals and AI crawler visits for Optiq.",
   "type": "module",
   "exports": {
@@ -15,30 +15,48 @@
     "./server": {
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
-    }
+    },
+    "./next": {
+      "types": "./dist/next.d.ts",
+      "default": "./dist/next.js"
+    },
+    "./vue": {
+      "types": "./dist/vue.d.ts",
+      "default": "./dist/vue.js"
+    },
+    "./script.js": "./dist/script.js"
   },
   "files": [
     "dist"
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsc",
-    "prepare": "tsc",
-    "test": "tsc && node --test tests/*.test.js"
+    "build": "tsc && esbuild src/script.ts --bundle --minify --format=iife --target=es2020 --outfile=dist/script.js --log-level=warning",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test tests/*.test.js"
   },
   "dependencies": {
     "web-vitals": "^6.2.3"
   },
   "peerDependencies": {
+    "next": ">=13",
     "react": ">=18"
   },
   "peerDependenciesMeta": {
     "react": {
       "optional": true
+    },
+    "next": {
+      "optional": true
     }
   },
   "devDependencies": {
     "@types/react": "^19",
+    "esbuild": "^0.28.2",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^5"
-  }
+  },
+  "unpkg": "./dist/script.js"
 }

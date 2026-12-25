@@ -4,8 +4,9 @@ import { useEffect } from "react";
 
 import { init, type Options } from "./index.js";
 
-/** Put once in the root layout. Renders nothing. */
-export function OptiqAnalytics({ siteId, endpoint }: Options) {
-  useEffect(() => init({ siteId, endpoint }), [siteId, endpoint]);
+/** Put once near the root of the app. Renders nothing. */
+export function OptiqAnalytics(options: Options) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- options are read once
+  useEffect(() => init(options), []);
   return null;
 }

@@ -6,6 +6,7 @@
     "lib": ["DOM", "ES2020"],
     "types": [],
     "strict": true,
+    "skipLibCheck": true,
     "declaration": true,
     "rootDir": "src",
     "outDir": "dist"
