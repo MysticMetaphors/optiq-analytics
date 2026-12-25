@@ -1,5 +1,6 @@
 import { onCLS, onFCP, onINP, onLCP, onTTFB, type Metric } from "web-vitals";
 
+import { describeError } from "./errors.js";
 import { matchRoute } from "./routes.js";
 
 export type Options = {
@@ -12,10 +13,27 @@ export type Options = {
    * be added up. Not needed with the Next.js and Vue versions.
    */
   routes?: readonly string[];
+  /** Reports JavaScript errors. On unless set to `false`. */
+  errors?: boolean;
 };
+
+const MAX_ERRORS = 10;
 
 type Pageview = (route?: string) => void;
 let tracker: Pageview | undefined;
+let sendEvent: ((name: string) => void) | undefined;
+/** Events recorded before the tracker started. */
+const early: string[] = [];
+
+/**
+ * Counts something people do, such as "signup". Use a fixed name and never put
+ * personal data in it. Does nothing on the server.
+ */
+export function track(name: string): void {
+  if (typeof window === "undefined" || !name) return;
+  if (sendEvent) sendEvent(name);
+  else if (early.length < 20) early.push(name);
+}
 
 /** Counts page views and measures speed. Safe to call more than once. */
 export function init(options: Options): void {
@@ -39,7 +57,12 @@ export function init(options: Options): void {
  * For router integrations: measures speed, and returns the function to call
  * after each navigation. Returns `undefined` on the server.
  */
-export function start({ siteId, endpoint, routes = [] }: Options): Pageview | undefined {
+export function start({
+  siteId,
+  endpoint,
+  routes = [],
+  errors = true,
+}: Options): Pageview | undefined {
   if (tracker || typeof window === "undefined") return tracker;
 
   const send = (data: Record<string, unknown>) => {
@@ -78,6 +101,28 @@ export function start({ siteId, endpoint, routes = [] }: Options): Pageview | un
   const vital = ({ name, value, id }: Metric) =>
     send({ type: "vital", path: loadedPath, name, value, id });
   for (const watch of [onCLS, onFCP, onINP, onLCP, onTTFB]) watch(vital);
+
+  sendEvent = (name) => send({ type: "event", path: location.pathname, name: name.slice(0, 100) });
+  early.splice(0).forEach(sendEvent);
+  document.addEventListener("click", (event) => {
+    const marked = (event.target as Element | null)?.closest?.("[data-optiq-event]");
+    const name = marked?.getAttribute("data-optiq-event");
+    if (name) track(name);
+  });
+
+  if (errors) {
+    const seen = new Set<string>();
+    const report = (found: ReturnType<typeof describeError>) => {
+      // One broken loop must not flood the website's allowance.
+      if (!found || seen.has(found.message) || seen.size >= MAX_ERRORS) return;
+      seen.add(found.message);
+      send({ type: "error", path: location.pathname, ...found });
+    };
+    addEventListener("error", ({ error, message, filename, lineno, colno }) =>
+      report(describeError(error, message, filename && `${filename}:${lineno}:${colno}`)),
+    );
+    addEventListener("unhandledrejection", ({ reason }) => report(describeError(reason)));
+  }
   return tracker;
 }
 
