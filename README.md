@@ -28,6 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 The Traffic tab of your website in Optiq shows the snippet with your values filled in.
 
+To count 404 pages, the component must also be on your not-found page. In Next.js, a root
+`app/not-found.tsx` only uses the root layout, so add it there if your component is in a nested one.
+
 ## Any other site with a bundler
 
 ```ts
@@ -63,7 +66,8 @@ you want counted. Crawlers are recognised by their user agent, which anyone can 
 ## What is sent
 
 - Page path (never the query string) and screen width
-- On the first page: the referring host name and `utm_source`, `utm_medium`, `utm_campaign`
+- On the first page: the referring host name and `utm_source`, `utm_medium`,
+  `utm_campaign`, `utm_content` and `utm_term`, and whether the page answered with 404
 - LCP, INP, CLS, FCP and TTFB, where the browser supports them
 - From the server, for known crawlers only: the crawler name and page path
 
