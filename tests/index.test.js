@@ -15,7 +15,7 @@ test("does nothing on the server", () => {
 
 test("sends page views once per path, without query strings", async () => {
   const sent = [];
-  const location = new URL("https://a.test/start?utm_source=news&email=x@y.test");
+  const location = new URL("https://a.test/start?utm_source=news&utm_term=shoes&email=x@y.test");
   const go = (_state, _title, url) => { location.href = new URL(url, location).href; };
   Object.assign(globalThis, {
     window: globalThis,
@@ -30,6 +30,8 @@ test("sends page views once per path, without query strings", async () => {
     value: { sendBeacon: (_url, body) => sent.push(JSON.parse(body)) },
   });
 
+  performance.getEntriesByType = () => [{ responseStatus: 404 }];
+
   // A fresh copy, so the earlier call cannot have marked it as started.
   const fresh = await import("../dist/index.js?browser");
   fresh.init({ siteId: "site", endpoint: "https://optiq.test/api/collect" });
@@ -39,6 +41,9 @@ test("sends page views once per path, without query strings", async () => {
   const views = sent.filter((e) => e.type === "pageview");
   assert.deepEqual(views.map((e) => e.path), ["/start", "/next"]);
   assert.equal(views[0].source, "news");
+  assert.equal(views[0].term, "shoes");
+  assert.equal(views[0].notFound, true);
+  assert.equal(views[1].notFound, undefined);
   assert.equal(views[0].referrer, "www.google.com");
   assert.equal(views[1].referrer, undefined);
   assert.ok(!JSON.stringify(sent).includes("x@y.test"));

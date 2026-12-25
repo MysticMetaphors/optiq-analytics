@@ -37,6 +37,9 @@ export function init({ siteId, endpoint }: Options): void {
         source: query.get("utm_source") ?? undefined,
         medium: query.get("utm_medium") ?? undefined,
         campaign: query.get("utm_campaign") ?? undefined,
+        content: query.get("utm_content") ?? undefined,
+        term: query.get("utm_term") ?? undefined,
+        notFound: loadedAsNotFound() || undefined,
       }),
     });
   };
@@ -57,6 +60,12 @@ export function init({ siteId, endpoint }: Options): void {
   const vital = ({ name, value, id }: Metric) =>
     send({ type: "vital", path: loadedPath, name, value, id });
   for (const watch of [onCLS, onFCP, onINP, onLCP, onTTFB]) watch(vital);
+}
+
+/** Whether the server answered this page load with 404. Not every browser tells. */
+function loadedAsNotFound(): boolean {
+  const [entry] = performance.getEntriesByType("navigation");
+  return (entry as { responseStatus?: number } | undefined)?.responseStatus === 404;
 }
 
 /** The referring site's host name, or `undefined` for direct and internal visits. */
