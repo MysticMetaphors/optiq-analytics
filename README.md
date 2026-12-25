@@ -4,10 +4,8 @@ Cookieless page views, traffic sources and web vitals, sent to your Optiq dashbo
 
 ## Install
 
-Until it is published to npm, install it from GitHub (this repository must be readable by you):
-
 ```bash
-npm install github:MysticMetaphors/optiq-analytics
+npm install optiq-analytics
 ```
 
 ## Next.js or React
@@ -38,11 +36,36 @@ import { init } from "optiq-analytics";
 init({ siteId: "YOUR_SITE_ID", endpoint: "https://YOUR-OPTIQ-DOMAIN/api/collect" });
 ```
 
+## AI and search crawlers
+
+Crawlers do not run JavaScript, so they are counted on your server. Copy the key from the website's
+Traffic tab into an environment variable named `OPTIQ_CRAWLER_KEY`. Do not expose it to the browser.
+
+```ts
+// proxy.ts (middleware.ts before Next.js 16)
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { trackCrawler } from "optiq-analytics/server";
+
+export function proxy(request: NextRequest, event: NextFetchEvent) {
+  const sent = trackCrawler(request, {
+    siteId: "YOUR_SITE_ID",
+    endpoint: "https://YOUR-OPTIQ-DOMAIN/api/collect/crawler",
+    key: process.env.OPTIQ_CRAWLER_KEY,
+  });
+  if (sent) event.waitUntil(sent);
+  return NextResponse.next();
+}
+```
+
+If you already have a proxy, add the two tracking lines to it. Its `matcher` must include the pages
+you want counted. Crawlers are recognised by their user agent, which anyone can fake.
+
 ## What is sent
 
 - Page path (never the query string) and screen width
 - On the first page: the referring host name and `utm_source`, `utm_medium`, `utm_campaign`
 - LCP, INP, CLS, FCP and TTFB, where the browser supports them
+- From the server, for known crawlers only: the crawler name and page path
 
 No cookies or browser storage are used. The server reads the IP address and user agent to count daily
 visitors and group devices, and does not store either. Mention the tracking in your privacy notice.
