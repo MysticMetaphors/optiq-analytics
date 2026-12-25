@@ -1,18 +1,46 @@
 import { onCLS, onFCP, onINP, onLCP, onTTFB, type Metric } from "web-vitals";
 
+import { matchRoute } from "./routes.js";
+
 export type Options = {
   /** The website's ID, shown in Optiq. It is public, not a secret. */
   siteId: string;
   /** Where Optiq receives data, for example https://your-optiq.app/api/collect */
   endpoint: string;
+  /**
+   * Addresses with a changing part, such as "/blog/:slug", so their pages can
+   * be added up. Not needed with the Next.js and Vue versions.
+   */
+  routes?: readonly string[];
 };
 
-let started = false;
+type Pageview = (route?: string) => void;
+let tracker: Pageview | undefined;
 
 /** Counts page views and measures speed. Safe to call more than once. */
-export function init({ siteId, endpoint }: Options): void {
-  if (started || typeof window === "undefined") return;
-  started = true;
+export function init(options: Options): void {
+  if (tracker) return;
+  const pageview = start(options);
+  if (!pageview) return;
+
+  // Single-page apps change the address without loading a new page.
+  for (const method of ["pushState", "replaceState"] as const) {
+    const original = history[method];
+    history[method] = function (this: History, ...args: Parameters<History["pushState"]>) {
+      original.apply(this, args);
+      pageview();
+    };
+  }
+  addEventListener("popstate", () => pageview());
+  pageview();
+}
+
+/**
+ * For router integrations: measures speed, and returns the function to call
+ * after each navigation. Returns `undefined` on the server.
+ */
+export function start({ siteId, endpoint, routes = [] }: Options): Pageview | undefined {
+  if (tracker || typeof window === "undefined") return tracker;
 
   const send = (data: Record<string, unknown>) => {
     // A plain string is sent as text/plain, so no CORS preflight is needed.
@@ -20,7 +48,7 @@ export function init({ siteId, endpoint }: Options): void {
   };
 
   let lastPath: string | undefined;
-  const pageview = () => {
+  tracker = (route) => {
     // Query strings are left out: they can hold personal data.
     const path = location.pathname;
     if (path === lastPath) return;
@@ -31,6 +59,7 @@ export function init({ siteId, endpoint }: Options): void {
     send({
       type: "pageview",
       path,
+      route: route ?? matchRoute(path, routes),
       // Where the visit came from only matters for its first page.
       ...(first && {
         referrer: externalHost(document.referrer, location.hostname),
@@ -44,22 +73,12 @@ export function init({ siteId, endpoint }: Options): void {
     });
   };
 
-  // Single-page apps change the address without loading a new page.
-  for (const method of ["pushState", "replaceState"] as const) {
-    const original = history[method];
-    history[method] = function (this: History, ...args: Parameters<History["pushState"]>) {
-      original.apply(this, args);
-      pageview();
-    };
-  }
-  addEventListener("popstate", pageview);
-  pageview();
-
   // Speed belongs to the page that was loaded, even after in-app navigation.
   const loadedPath = location.pathname;
   const vital = ({ name, value, id }: Metric) =>
     send({ type: "vital", path: loadedPath, name, value, id });
   for (const watch of [onCLS, onFCP, onINP, onLCP, onTTFB]) watch(vital);
+  return tracker;
 }
 
 /** Whether the server answered this page load with 404. Not every browser tells. */

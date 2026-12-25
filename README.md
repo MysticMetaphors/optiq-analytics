@@ -2,42 +2,91 @@
 
 Cookieless page views, traffic sources and web vitals, sent to your Optiq dashboard.
 
+The Traffic tab of your website in Optiq shows these snippets with your values filled in.
+
 ## Install
 
 ```bash
 npm install optiq-analytics
 ```
 
-## Next.js or React
+Plain HTML sites can skip this and use the [script tag](#plain-html).
+
+### Next.js
+
+Dynamic routes such as `/blog/[slug]` are detected by themselves.
 
 ```tsx
-// app/layout.tsx
-import { OptiqAnalytics } from "optiq-analytics/react";
+// app/layout.tsx (or pages/_app.tsx)
+import { OptiqAnalytics } from "optiq-analytics/next";
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="en">
-      <body>
-        {children}
-        <OptiqAnalytics siteId="YOUR_SITE_ID" endpoint="https://YOUR-OPTIQ-DOMAIN/api/collect" />
-      </body>
-    </html>
-  );
-}
+<OptiqAnalytics siteId="YOUR_SITE_ID" endpoint="https://YOUR-OPTIQ-DOMAIN/api/collect" />
 ```
 
-The Traffic tab of your website in Optiq shows the snippet with your values filled in.
+To count 404 pages, the component must also be on your not-found page. A root `app/not-found.tsx`
+only uses the root layout, so add it there if your component is in a nested one.
 
-To count 404 pages, the component must also be on your not-found page. In Next.js, a root
-`app/not-found.tsx` only uses the root layout, so add it there if your component is in a nested one.
+### Vue and Nuxt
 
-## Any other site with a bundler
+Dynamic routes are detected by themselves. Needs vue-router 4 or later with web history.
+
+```ts
+// Vue: where the router is created
+import { trackRouter } from "optiq-analytics/vue";
+
+trackRouter(router, { siteId: "YOUR_SITE_ID", endpoint: "https://YOUR-OPTIQ-DOMAIN/api/collect" });
+```
+
+```ts
+// Nuxt: plugins/optiq.client.ts
+import { trackRouter } from "optiq-analytics/vue";
+
+export default defineNuxtPlugin(() => {
+  trackRouter(useRouter(), { siteId: "YOUR_SITE_ID", endpoint: "https://YOUR-OPTIQ-DOMAIN/api/collect" });
+});
+```
+
+### React
+
+```tsx
+import { OptiqAnalytics } from "optiq-analytics/react";
+
+<OptiqAnalytics
+  siteId="YOUR_SITE_ID"
+  endpoint="https://YOUR-OPTIQ-DOMAIN/api/collect"
+  routes={["/blog/:slug"]}
+/>
+```
+
+### Any other site with a bundler
 
 ```ts
 import { init } from "optiq-analytics";
 
-init({ siteId: "YOUR_SITE_ID", endpoint: "https://YOUR-OPTIQ-DOMAIN/api/collect" });
+init({
+  siteId: "YOUR_SITE_ID",
+  endpoint: "https://YOUR-OPTIQ-DOMAIN/api/collect",
+  routes: ["/blog/:slug"],
+});
 ```
+
+### Plain HTML
+
+```html
+<script
+  defer
+  src="https://unpkg.com/optiq-analytics@0.4.0/dist/script.js"
+  data-site="YOUR_SITE_ID"
+  data-endpoint="https://YOUR-OPTIQ-DOMAIN/api/collect"
+  data-routes="/blog/:slug, /products/:id"
+></script>
+```
+
+### Routes
+
+`routes` is optional. It lists addresses with a changing part, so Optiq can add up all pages of one
+kind. Write `:name` or `[name]` for one part and `*` for everything after it. The first match wins,
+so put `/blog/archive` before `/blog/:slug`. Without it, Optiq still groups numbers and long IDs.
 
 ## AI and search crawlers
 
@@ -65,7 +114,7 @@ you want counted. Crawlers are recognised by their user agent, which anyone can 
 
 ## What is sent
 
-- Page path (never the query string) and screen width
+- Page path (never the query string), its route such as `/blog/[slug]`, and screen width
 - On the first page: the referring host name and `utm_source`, `utm_medium`,
   `utm_campaign`, `utm_content` and `utm_term`, and whether the page answered with 404
 - LCP, INP, CLS, FCP and TTFB, where the browser supports them
