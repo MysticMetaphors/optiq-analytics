@@ -75,7 +75,7 @@ init({
 ```html
 <script
   defer
-  src="https://unpkg.com/optiq-analytics@0.4.0/dist/script.js"
+  src="https://unpkg.com/optiq-analytics@0.5.0/dist/script.js"
   data-site="YOUR_SITE_ID"
   data-endpoint="https://YOUR-OPTIQ-DOMAIN/api/collect"
   data-routes="/blog/:slug, /products/:id"
@@ -87,6 +87,32 @@ init({
 `routes` is optional. It lists addresses with a changing part, so Optiq can add up all pages of one
 kind. Write `:name` or `[name]` for one part and `*` for everything after it. The first match wins,
 so put `/blog/archive` before `/blog/:slug`. Without it, Optiq still groups numbers and long IDs.
+
+## Custom events
+
+Count what people do on your site. Mark a button or link, on any kind of site:
+
+```html
+<button data-optiq-event="signup">Sign up</button>
+```
+
+Or record it from code:
+
+```ts
+import { track } from "optiq-analytics";
+
+track("signup");
+```
+
+With the script tag, call `optiq.track("signup")`. Use fixed names, and never put names, emails or
+other personal data in them.
+
+## JavaScript errors
+
+Errors that nothing on your site catches are reported with their message, file and line, at most 10
+different ones per page load. Addresses lose their query string and emails are removed, but a message
+can still hold whatever your code puts in it. Turn it off with `errors={false}`, `errors: false` or
+`data-errors="off"`.
 
 ## AI and search crawlers
 
@@ -118,6 +144,7 @@ you want counted. Crawlers are recognised by their user agent, which anyone can 
 - On the first page: the referring host name and `utm_source`, `utm_medium`,
   `utm_campaign`, `utm_content` and `utm_term`, and whether the page answered with 404
 - LCP, INP, CLS, FCP and TTFB, where the browser supports them
+- Names of custom events, and message, file and line of uncaught JavaScript errors
 - From the server, for known crawlers only: the crawler name and page path
 
 No cookies or browser storage are used. The server reads the IP address and user agent to count daily
